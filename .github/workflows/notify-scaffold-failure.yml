@@ -16,8 +16,9 @@ name: Notify scaffold failure
 #   - workflow_dispatch with `dry_run`: posts a test message to check the
 #     Slack path, even when no refresh PR is open.
 #
-# Slack messages go through n8n's own script (`.github/scripts/slack/notify.mjs`
-# in n8n-io/n8n), never through a third-party action.
+# Each job builds the message in a shell step, then posts it with Slack's own
+# action, pinned to a commit. The Slack token goes only to that action and
+# never reaches a shell.
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or reaches a shell; only its URL and name are read, through env
@@ -55,21 +56,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout Slack script from n8n-io/n8n
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: n8n-io/n8n
-          ref: master
-          path: n8n
-          sparse-checkout: .github/scripts/slack
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Post to Slack
+      - name: Build message
+        id: message
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SLACK_TOKEN: ${{ secrets.QBOT_SLACK_TOKEN }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
         run: |
@@ -78,7 +69,22 @@ jobs:
           if [ -n "$PR_URL" ]; then
             TEXT="${TEXT}"$'\n'"${PR_URL}"
           fi
-          node n8n/.github/scripts/slack/notify.mjs --channel "$SLACK_CHANNEL" --text "$TEXT"
+          # Multiline output; a random delimiter cannot collide with the text.
+          DELIM="EOF_$(openssl rand -hex 8)"
+          { echo "text<<${DELIM}"; printf '%s\n' "$TEXT"; echo "$DELIM"; } >> "$GITHUB_OUTPUT"
+
+      - name: Post to Slack
+        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.QBOT_SLACK_TOKEN }}
+          # Fail the step when Slack rejects the message, so a lost alert shows up red.
+          errors: true
+          payload: |
+            {
+              "channel": ${{ toJSON(env.SLACK_CHANNEL) }},
+              "text": ${{ toJSON(steps.message.outputs.text) }}
+            }
 
   stale-pr:
     name: Report stale refresh PR
@@ -86,21 +92,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout Slack script from n8n-io/n8n
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: n8n-io/n8n
-          ref: master
-          path: n8n
-          sparse-checkout: .github/scripts/slack
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Post to Slack
+      - name: Build message
+        id: message
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SLACK_TOKEN: ${{ secrets.QBOT_SLACK_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run == true }}
         run: |
           PR="$(gh pr list --state open --head refresh-scaffold --author app/n8n-assistant --json number,url,createdAt,labels --jq '.[0] // empty')"
@@ -122,7 +118,22 @@ jobs:
             TEXT="dry run: ${TEXT:-no stale starter refresh PR}"
           fi
           if [ -z "$TEXT" ]; then
+            # No output: the Slack step below is skipped.
             echo 'No stale starter refresh PR; nothing to post.'
             exit 0
           fi
-          node n8n/.github/scripts/slack/notify.mjs --channel "$SLACK_CHANNEL" --text "$TEXT"
+          echo "text=${TEXT}" >> "$GITHUB_OUTPUT"
+
+      - name: Post to Slack
+        if: steps.message.outputs.text != ''
+        uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.QBOT_SLACK_TOKEN }}
+          # Fail the step when Slack rejects the message, so a lost alert shows up red.
+          errors: true
+          payload: |
+            {
+              "channel": ${{ toJSON(env.SLACK_CHANNEL) }},
+              "text": ${{ toJSON(steps.message.outputs.text) }}
+            }
