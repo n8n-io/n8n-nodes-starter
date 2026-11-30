@@ -10,8 +10,9 @@ name: Auto-merge scaffold refresh
 # the PR author, so it satisfies a one-approval ruleset. On `synchronize` the
 # job approves the new head again.
 #
-# A refresh that changes `.github/workflows/*` is not auto-merged: it gets the
-# `needs-human-review` label and one comment, and a human merges it.
+# A refresh that changes `.github/workflows/*` is not auto-merged: auto-merge is
+# turned off if an earlier push armed it, the PR gets the `needs-human-review`
+# label and one comment, and a human merges it.
 #
 # pull_request_target is needed for the org secrets. It checks out nothing
 # and runs no code from the PR, so the PR cannot influence what runs here.
@@ -35,7 +36,10 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # contents: write is for turning auto-merge off when a later push adds
+    # workflow files; nothing from the PR is checked out or run.
     permissions:
+      contents: write
       pull-requests: write
     outputs:
       touches_workflows: ${{ steps.files.outputs.touches_workflows }}
@@ -60,6 +64,11 @@ jobs:
             Auto-merge skipped: this refresh changes files under
             `.github/workflows/`. A human reviews and merges it.
         run: |
+          # An earlier push without workflow changes may have armed auto-merge.
+          # Turn it off first, so this PR cannot merge without a human.
+          if [ "$(gh pr view "$PR_NUMBER" --json autoMergeRequest --jq '.autoMergeRequest != null')" = 'true' ]; then
+            gh pr merge "$PR_NUMBER" --disable-auto
+          fi
           gh pr edit "$PR_NUMBER" --add-label needs-human-review
           # One comment per PR, not one per push.
           if ! gh pr view "$PR_NUMBER" --json comments --jq '.comments[].body' | grep -qF 'Auto-merge skipped'; then

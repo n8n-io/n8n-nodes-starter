@@ -21,7 +21,7 @@ name: Notify scaffold failure
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or reaches a shell; only its URL and name are read, through env
-    workflows: ['CI', 'Verify scaffold', 'Auto-merge scaffold refresh']
+    workflows: ['CI', 'CI: CLA Check', 'Verify scaffold', 'Auto-merge scaffold refresh']
     types: [completed]
   schedule:
     - cron: '0 9 * * 1-5'
@@ -42,7 +42,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SLACK_CHANNEL: '#alerts-developer-platforms'
+  SLACK_CHANNEL: '#alerts-community-engineering'
 
 jobs:
   failed-check:
@@ -74,7 +74,7 @@ jobs:
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
         run: |
           TEXT="<${RUN_URL}|Starter refresh PR cannot merge: ${WORKFLOW_NAME} failed on refresh-scaffold>"
-          PR_URL="$(gh pr list --head refresh-scaffold --state open --json url --jq '.[0].url // empty')"
+          PR_URL="$(gh pr list --head refresh-scaffold --author app/n8n-assistant --state open --json url --jq '.[0].url // empty')"
           if [ -n "$PR_URL" ]; then
             TEXT="${TEXT}"$'\n'"${PR_URL}"
           fi
@@ -103,7 +103,7 @@ jobs:
           SLACK_TOKEN: ${{ secrets.QBOT_SLACK_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run == true }}
         run: |
-          PR="$(gh pr list --state open --head refresh-scaffold --json number,url,createdAt,labels --jq '.[0] // empty')"
+          PR="$(gh pr list --state open --head refresh-scaffold --author app/n8n-assistant --json number,url,createdAt,labels --jq '.[0] // empty')"
           TEXT=''
           if [ -n "$PR" ]; then
             URL="$(jq -r '.url' <<<"$PR")"

@@ -4,7 +4,8 @@ name: Close external PRs
 # direct changes. Every pull request is closed with a comment pointing to the
 # CLI templates in n8n-io/n8n, except:
 #   - `dependabot[bot]`: dependency pins are owned here.
-#   - `n8n-assistant[bot]`: the scaffold refresh PR from n8n-io/n8n.
+#   - `n8n-assistant[bot]` on `refresh-scaffold` in this repository: the
+#     scaffold refresh PR from n8n-io/n8n. Other PRs by that app are closed.
 #   - PRs labelled `maintainer-pr`: an n8n maintainer changing a file this
 #     repository owns (README, CHANGELOG, workflows that are not templated).
 #
@@ -32,7 +33,9 @@ jobs:
     name: Close PR
     if: >-
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.event.pull_request.user.login != 'n8n-assistant[bot]' &&
+      !(github.event.pull_request.user.login == 'n8n-assistant[bot]' &&
+        github.event.pull_request.head.ref == 'refresh-scaffold' &&
+        github.event.pull_request.head.repo.full_name == github.repository) &&
       !contains(github.event.pull_request.labels.*.name, 'maintainer-pr')
     runs-on: ubuntu-latest
     timeout-minutes: 5
