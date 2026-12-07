@@ -4,6 +4,12 @@
 
 This starter repository helps you build custom integrations for [n8n](https://n8n.io). It includes example nodes, credentials, the node linter, and all the tooling you need to get started.
 
+## This repository is generated
+
+This starter is the committed output of `npm create @n8n/node`. The files the CLI templates own are listed in [`.github/scaffold-manifest.json`](.github/scaffold-manifest.json) and are regenerated after every n8n release. Manual edits to them are overwritten. Only repository collaborators can open pull requests here, which covers the automated refresh and dependency updates.
+
+To change the starter, contribute to the templates in [n8n-io/n8n](https://github.com/n8n-io/n8n/tree/master/packages/@n8n/node-cli/src/template/templates). `AGENTS.md` and `.agents/` come from those templates too.
+
 ## Quick Start
 
 > [!TIP]
@@ -255,7 +261,7 @@ Make sure you're using Node.js v22 or higher and have run `npm install` to get a
 
 ## Contributing
 
-Have suggestions for improving this starter? [Open an issue](https://github.com/n8n-io/n8n-nodes-starter/issues) or submit a pull request!
+This repository accepts pull requests from collaborators only. To change the starter, open a pull request against the [CLI templates in n8n-io/n8n](https://github.com/n8n-io/n8n/tree/master/packages/@n8n/node-cli/src/template/templates); the change reaches this repository after the next n8n release. Report bugs and suggestions in the [n8n issue tracker](https://github.com/n8n-io/n8n/issues) or on the [n8n community forum](https://community.n8n.io).
 
 ## License
 
