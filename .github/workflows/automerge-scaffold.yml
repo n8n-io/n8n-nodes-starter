@@ -90,7 +90,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: n8n-io/github-actions/.github/workflows/approve-and-set-automerge.yml@8fe337080c0386a17ce3c857b61db606c9430f4b
+    uses: n8n-io/github-actions/.github/workflows/approve-and-set-automerge.yml@fa72b58d5f2e5525ff9f69b73b9ec8e5cbc63eff
     with:
       pull-request-number: ${{ github.event.pull_request.number }}
       enable-automerge: true
