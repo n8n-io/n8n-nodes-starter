@@ -3,22 +3,28 @@ name: Auto-merge scaffold refresh
 # Approves and auto-merges the scaffold refresh PR that
 # `util-refresh-starter-scaffold.yml` in n8n-io/n8n opens as
 # `n8n-assistant[bot]` on the fixed branch `refresh-scaffold`. The merge waits
-# for the checks the master ruleset requires (`build`, `Verify scaffold`,
-# `CLA Check`); this workflow only approves and arms auto-merge.
+# for the status checks master requires (`build`, `Verify scaffold`); this
+# workflow only approves and arms auto-merge.
 #
 # The approval comes from the release helper app, a different identity from
-# the PR author, so it satisfies a one-approval ruleset. On `synchronize` the
-# job approves the new head again.
+# the PR author, so it satisfies master's one-approval rule. On `synchronize`
+# the job approves the new head again.
 #
 # A refresh that changes `.github/workflows/*` is not auto-merged: auto-merge is
 # turned off if an earlier push armed it, the PR gets the `needs-human-review`
 # label and one comment, and a human merges it.
 #
-# pull_request_target is needed for the org secrets. It checks out nothing
-# and runs no code from the PR, so the PR cannot influence what runs here.
+# Trigger: pull_request, not pull_request_target. Since 2026-12-02 GitHub
+# blocks pull_request_target in public repositories by default, and it is not
+# needed here: the refresh PR comes from a branch in this repository, so
+# pull_request runs get the secrets and a write token. PRs from forks or from
+# Dependabot get neither, and the gate below skips them anyway. Under
+# pull_request a PR runs its own copy of this file; only collaborators can open
+# PRs here, and they can already reach the same secrets with a push workflow.
+# Nothing from the PR is checked out or run.
 
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers] nothing from the PR is checked out or run; PR data reaches the shell only through env
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions: {}
