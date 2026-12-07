@@ -12,10 +12,7 @@ name: Notify scaffold failure
 #     workflow itself, failed, timed out, or could not start (a startup
 #     failure: an invalid workflow file or an Actions policy that blocks the
 #     trigger). `workflows:` matches top-level `name:` values; renaming any of
-#     those workflows silently disarms this trigger. `CI: CLA Check` is not
-#     watched: it uses pull_request_target, which GitHub blocks in public
-#     repositories by default since 2026-12-02, so it would page on every
-#     refresh PR.
+#     those workflows silently disarms this trigger.
 #   - schedule (09:00 UTC, Mon-Fri): stale sweep for a refresh PR open longer
 #     than 24 h, which covers a merge blocked for any other reason.
 #   - workflow_dispatch with `dry_run`: posts a test message to check the
