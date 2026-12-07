@@ -18,12 +18,13 @@ name: Notify scaffold failure
 #   - workflow_dispatch with `dry_run`: posts a test message to check the
 #     Slack path, even when no refresh PR is open.
 #
-# Each job builds the message in a shell step, then posts it with Slack's own
-# action, pinned to a commit. The Slack token goes only to that action and
-# never reaches a shell.
+# Messages are posted with Slack's own action, pinned to a commit. The Slack
+# token goes only to that action and never reaches a shell. The failed-check
+# message is built with expressions in the payload; only the stale sweep needs
+# a shell step, to look up the PR and work out its age.
 
 on:
-  workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or reaches a shell; only its URL and name are read, through env
+  workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or reaches a shell; only its URL, name and conclusion go into the Slack text, JSON-escaped with toJSON
     workflows: ['CI', 'Verify scaffold', 'Auto-merge scaffold refresh']
     types: [completed]
   schedule:
@@ -39,7 +40,6 @@ permissions:
   contents: read
   pull-requests: read
 
-# Never cancel: a cancelled run is a lost alert.
 concurrency:
   group: notify-scaffold-failure-${{ github.event.workflow_run.id || github.run_id }}
   cancel-in-progress: false
@@ -57,41 +57,18 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: {}
     steps:
-      - name: Build message
-        id: message
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.event.workflow_run.html_url }}
-          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-        run: |
-          case "$CONCLUSION" in
-            startup_failure) WHAT='could not start (workflow file or Actions policy)' ;;
-            timed_out) WHAT='timed out' ;;
-            *) WHAT='failed' ;;
-          esac
-          TEXT="<${RUN_URL}|Starter refresh PR cannot merge: ${WORKFLOW_NAME} ${WHAT} on refresh-scaffold>"
-          PR_URL="$(gh pr list --head refresh-scaffold --author app/n8n-assistant --state open --json url --jq '.[0].url // empty')"
-          if [ -n "$PR_URL" ]; then
-            TEXT="${TEXT}"$'\n'"${PR_URL}"
-          fi
-          # Multiline output; a random delimiter cannot collide with the text.
-          DELIM="EOF_$(openssl rand -hex 8)"
-          { echo "text<<${DELIM}"; printf '%s\n' "$TEXT"; echo "$DELIM"; } >> "$GITHUB_OUTPUT"
-
       - name: Post to Slack
         uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
         with:
           method: chat.postMessage
           token: ${{ secrets.QBOT_SLACK_TOKEN }}
-          # Fail the step when Slack rejects the message, so a lost alert shows up red.
           errors: true
           payload: |
             {
               "channel": ${{ toJSON(env.SLACK_CHANNEL) }},
-              "text": ${{ toJSON(steps.message.outputs.text) }}
+              "text": ${{ toJSON(format('<{0}|Starter refresh PR cannot merge: {1} ended in {2} on refresh-scaffold>', github.event.workflow_run.html_url, github.event.workflow_run.name, github.event.workflow_run.conclusion)) }}
             }
 
   stale-pr:
@@ -138,7 +115,6 @@ jobs:
         with:
           method: chat.postMessage
           token: ${{ secrets.QBOT_SLACK_TOKEN }}
-          # Fail the step when Slack rejects the message, so a lost alert shows up red.
           errors: true
           payload: |
             {
