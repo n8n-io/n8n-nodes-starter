@@ -40,7 +40,6 @@ permissions:
   contents: read
   pull-requests: read
 
-# Never cancel: a cancelled run is a lost alert.
 concurrency:
   group: notify-scaffold-failure-${{ github.event.workflow_run.id || github.run_id }}
   cancel-in-progress: false
@@ -58,16 +57,13 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Everything the message needs is in the event; no API call, no token rights.
     permissions: {}
     steps:
-      # The run page links to the PR, so the text needs only the run.
       - name: Post to Slack
         uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
         with:
           method: chat.postMessage
           token: ${{ secrets.QBOT_SLACK_TOKEN }}
-          # Fail the step when Slack rejects the message, so a lost alert shows up red.
           errors: true
           payload: |
             {
@@ -119,7 +115,6 @@ jobs:
         with:
           method: chat.postMessage
           token: ${{ secrets.QBOT_SLACK_TOKEN }}
-          # Fail the step when Slack rejects the message, so a lost alert shows up red.
           errors: true
           payload: |
             {
