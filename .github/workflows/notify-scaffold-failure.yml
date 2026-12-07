@@ -9,8 +9,10 @@ name: Notify scaffold failure
 #
 # Triggers
 #   - workflow_run: one of the checks on the refresh PR, or the auto-merge
-#     workflow itself, failed. `workflows:` matches top-level `name:` values;
-#     renaming any of those workflows silently disarms this trigger.
+#     workflow itself, failed, timed out, or could not start (a startup
+#     failure: an invalid workflow file or an Actions policy that blocks the
+#     trigger). `workflows:` matches top-level `name:` values; renaming any of
+#     those workflows silently disarms this trigger.
 #   - schedule (09:00 UTC, Mon-Fri): stale sweep for a refresh PR open longer
 #     than 24 h, which covers a merge blocked for any other reason.
 #   - workflow_dispatch with `dry_run`: posts a test message to check the
@@ -22,7 +24,7 @@ name: Notify scaffold failure
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] nothing from the triggering run is checked out or reaches a shell; only its URL and name are read, through env
-    workflows: ['CI', 'CI: CLA Check', 'Verify scaffold', 'Auto-merge scaffold refresh']
+    workflows: ['CI', 'Verify scaffold', 'Auto-merge scaffold refresh']
     types: [completed]
   schedule:
     - cron: '0 9 * * 1-5'
@@ -50,7 +52,7 @@ jobs:
     name: Report failed check
     if: >-
       github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'failure' &&
+      contains(fromJSON('["failure", "startup_failure", "timed_out"]'), github.event.workflow_run.conclusion) &&
       github.event.workflow_run.head_branch == 'refresh-scaffold' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
@@ -63,8 +65,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
-          TEXT="<${RUN_URL}|Starter refresh PR cannot merge: ${WORKFLOW_NAME} failed on refresh-scaffold>"
+          case "$CONCLUSION" in
+            startup_failure) WHAT='could not start (workflow file or Actions policy)' ;;
+            timed_out) WHAT='timed out' ;;
+            *) WHAT='failed' ;;
+          esac
+          TEXT="<${RUN_URL}|Starter refresh PR cannot merge: ${WORKFLOW_NAME} ${WHAT} on refresh-scaffold>"
           PR_URL="$(gh pr list --head refresh-scaffold --author app/n8n-assistant --state open --json url --jq '.[0].url // empty')"
           if [ -n "$PR_URL" ]; then
             TEXT="${TEXT}"$'\n'"${PR_URL}"
