@@ -1,5 +1,5 @@
 {
-	"node": "n8n-nodes-github-issues",
+	"node": "n8n-nodes-github-issues.githubIssues",
 	"nodeVersion": "1.0",
 	"codexVersion": "1.0",
 	"categories": ["Development"],
