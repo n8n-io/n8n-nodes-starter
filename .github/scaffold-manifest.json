@@ -1,5 +1,5 @@
 {
-	"cliVersion": "1.5.6",
+	"cliVersion": "1.6.3",
 	"templates": [
 		"programmatic/example",
 		"declarative/github-issues"
